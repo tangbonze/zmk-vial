@@ -121,5 +121,5 @@ jobs:
           west build -s zmk/app -d build -b nice_nano//zmk -- \
             -DZMK_CONFIG="$PWD/config" \
             -DSHIELD=sofle_left \
-            -DZEPHYR_EXTRA_MODULES="$GITHUB_WORKSPACE/zmk-vial"
+            -DZMK_EXTRA_MODULES="$GITHUB_WORKSPACE/zmk-vial"
           grep -E "CONFIG_FT_VIAL=|CONFIG_FT_VIAL_TRACKBALL=" build/zephyr/.config
