@@ -32,6 +32,17 @@ enum ft_vial_custom {
     FTV_OUT_BLE,
     FTV_OUT_TOG,
     FTV_ZMK_OTHER, /* a ZMK binding with no Vial equivalent (read only) */
+    FTV_TB_SCROLL,
+    FTV_TB_SCROLL_TOG,
+    FTV_TB_SNIPE,
+    FTV_TB_SNIPE_TOG,
+    FTV_TB_CPI_UP,
+    FTV_TB_CPI_DN,
+    FTV_TB_CPI_RST,
+    FTV_TB_INV_X,
+    FTV_TB_INV_Y,
+    FTV_TB_SWAP_XY,
+    FTV_TB_AUTOMOUSE_TOG,
     FTV_CUSTOM_COUNT,
 };
 

@@ -28,6 +28,7 @@
 
 #include "ft_vial_keycodes.h"
 #include "ft_vial_dynamic.h"
+#include "ft_vial_trackball.h"
 #include "ft_vial_keyboard.h" /* generated: definition, UID, matrix map, unlock keys */
 
 LOG_MODULE_REGISTER(ft_vial, CONFIG_ZMK_LOG_LEVEL);
@@ -118,6 +119,14 @@ static int rc_to_pos(uint8_t row, uint8_t col) {
         return -1;
     }
     return ftv_matrix_to_pos[row * FTV_COLS + col];
+}
+
+bool ftv_tb_layout_present(void) {
+#ifdef FTV_TB_LAYOUT_PRESENT
+    return true;
+#else
+    return false;
+#endif
 }
 
 /* ---------------------------------------------------------------- keymap access */
@@ -316,7 +325,7 @@ static void handle(uint8_t *data) {
             sys_put_be32(k_uptime_get_32(), &d[1]);
             break;
         case id_layout_options:
-            sys_put_be32(0, &d[1]);
+            sys_put_be32(ftv_layout_options_get(), &d[1]);
             break;
         case id_switch_matrix_state: {
             if (!vial_unlocked) {
@@ -347,7 +356,9 @@ static void handle(uint8_t *data) {
         }
         break;
     case id_set_keyboard_value:
-        if (d[0] != id_layout_options) {
+        if (d[0] == id_layout_options) {
+            ftv_layout_options_set(sys_get_be32(&d[1]));
+        } else {
             *cmd = id_unhandled;
         }
         break;
@@ -363,6 +374,8 @@ static void handle(uint8_t *data) {
     case id_dynamic_keymap_reset:
         zmk_keymap_reset_settings();
         ftv_encoder_reset();
+        ftv_layout_options_reset();
+        ftv_trackball_reset();
         break;
     case id_dynamic_keymap_macro_get_count:
         d[0] = ftv_macro_count();

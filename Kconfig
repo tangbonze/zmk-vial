@@ -52,3 +52,39 @@ config FT_VIAL_ENCODER_TAP_MS
 config FT_VIAL_INSECURE
     bool "No Vial unlock needed (test builds only)"
     depends on FT_VIAL
+
+config FT_VIAL_TRACKBALL
+    bool "Vial-configurable trackball input processor and actions"
+    depends on FT_VIAL && ZMK_POINTING
+    default y if DT_HAS_ZMK_INPUT_PROCESSOR_FT_VIAL_ENABLED
+    help
+      Enables the zmk,input-processor-ft-vial driver, trackball keymap
+      actions (scroll/snipe/CPI/axis/auto-mouse), and persistence in Zephyr settings.
+
+if FT_VIAL_TRACKBALL
+
+config FT_VIAL_TB_DEFAULT_CPI_PCT
+    int "Default trackball speed scale (%)"
+    default 100
+
+config FT_VIAL_TB_SNIPE_PCT
+    int "Snipe (precision) mode speed scale (%)"
+    default 25
+
+config FT_VIAL_TB_SCROLL_DIV
+    int "Scroll mode divisor (higher = slower scrolling)"
+    default 16
+
+config FT_VIAL_TB_AUTOMOUSE_LAYER
+    int "Auto-mouse temporary layer index (0 or negative to disable)"
+    default -1
+
+config FT_VIAL_TB_AUTOMOUSE_TIMEOUT_MS
+    int "Default auto-mouse layer timeout (ms)"
+    default 600
+
+config FT_VIAL_TB_AUTOMOUSE_IDLE_MS
+    int "Prior keyboard idle required before auto-mouse triggers (ms)"
+    default 250
+
+endif

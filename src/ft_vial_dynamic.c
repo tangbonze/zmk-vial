@@ -37,6 +37,7 @@
 
 #include "ft_vial_dynamic.h"
 #include "ft_vial_keycodes.h"
+#include "ft_vial_trackball.h"
 
 LOG_MODULE_DECLARE(ft_vial, CONFIG_ZMK_LOG_LEVEL);
 
@@ -57,13 +58,14 @@ BUILD_ASSERT(sizeof(struct td_entry) == 10 && sizeof(struct combo_entry) == 10);
 static uint8_t macros[MACRO_SIZE];
 static struct td_entry tds[TD_COUNT];
 static struct combo_entry combos[COMBO_COUNT];
+static uint32_t layout_options;
 #if ZMK_KEYMAP_HAS_SENSORS && ZMK_KEYMAP_SENSORS_LEN > 0
 static uint16_t encoders[ZMK_KEYMAP_LAYERS_LEN][ZMK_KEYMAP_SENSORS_LEN][2];
 #endif
 
 /* ---------------------------------------------------------------- storage */
 
-static uint8_t dirty; /* bit0 macros, bit1 tap dance, bit2 combos, bit3 encoders */
+static uint8_t dirty; /* bit0 macros, bit1 tap dance, bit2 combos, bit3 encoders, bit4 layout_options */
 static struct k_work_delayable store_work;
 
 static void store_work_cb(struct k_work *w) {
@@ -81,6 +83,9 @@ static void store_work_cb(struct k_work *w) {
         settings_save_one("ft_vial/enc", encoders, sizeof(encoders));
     }
 #endif
+    if (dirty & BIT(4)) {
+        settings_save_one("ft_vial/lo", &layout_options, sizeof(layout_options));
+    }
     dirty = 0;
 }
 
@@ -93,6 +98,7 @@ static int ftv_settings_set(const char *name, size_t len, settings_read_cb read_
     void *dst = NULL;
     size_t size = 0;
     bool zero_init = true;
+    bool is_lo = false;
     if (!strcmp(name, "m")) {
         dst = macros, size = sizeof(macros);
     } else if (!strcmp(name, "td")) {
@@ -104,6 +110,9 @@ static int ftv_settings_set(const char *name, size_t len, settings_read_cb read_
         dst = encoders, size = sizeof(encoders);
         zero_init = false; /* keep stock DTS defaults for any newly added layers */
 #endif
+    } else if (!strcmp(name, "lo")) {
+        dst = &layout_options, size = sizeof(layout_options);
+        is_lo = true;
     }
     if (dst == NULL) {
         return -ENOENT;
@@ -112,6 +121,9 @@ static int ftv_settings_set(const char *name, size_t len, settings_read_cb read_
         memset(dst, 0, size);
     }
     int r = read_cb(cb_arg, dst, MIN(len, size));
+    if (r >= 0 && is_lo) {
+        ftv_trackball_apply_layout_options(layout_options);
+    }
     return r < 0 ? r : 0;
 }
 
@@ -594,10 +606,30 @@ int ftv_dynamic_position_event(const zmk_event_t *eh) {
     if (ev == NULL) {
         return ZMK_EV_EVENT_BUBBLE;
     }
+    ftv_trackball_position_event(ev);
     if (ev->state && (td.phase == TD_DOWN || td.phase == TD_WAIT_NEXT) && ev->position != td.position) {
         td_interrupt();
     }
     return ev->state ? combo_down(ev) : combo_up(ev);
+}
+
+/* ---------------------------------------------------------------- layout options */
+
+uint32_t ftv_layout_options_get(void) { return layout_options; }
+
+void ftv_layout_options_set(uint32_t val) {
+    if (layout_options == val) {
+        return;
+    }
+    layout_options = val;
+    ftv_trackball_apply_layout_options(layout_options);
+    mark_dirty(BIT(4));
+}
+
+void ftv_layout_options_reset(void) {
+    dirty &= ~BIT(4);
+    layout_options = 0;
+    settings_delete("ft_vial/lo");
 }
 
 /* ---------------------------------------------------------------- encoders */

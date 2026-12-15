@@ -35,6 +35,11 @@ void ftv_encoder_set(uint8_t layer, uint8_t idx, uint8_t dir, uint16_t kc);
 void ftv_encoder_reset(void);
 int ftv_dynamic_sensor_event(const zmk_event_t *eh);
 
+/* VIA layout options (32-bit, persisted in settings) */
+uint32_t ftv_layout_options_get(void);
+void ftv_layout_options_set(uint32_t val);
+void ftv_layout_options_reset(void);
+
 /* VIA lighting (qmk_rgblight channel). Returns false if not handled. */
 bool ftv_lighting_get(uint8_t *data);
 bool ftv_lighting_set(const uint8_t *data);

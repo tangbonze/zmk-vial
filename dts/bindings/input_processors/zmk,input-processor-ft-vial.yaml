@@ -1,0 +1,11 @@
+description: FalbaTech ft_vial - runtime-configurable trackball input processor
+
+compatible: "zmk,input-processor-ft-vial"
+
+properties:
+  "#input-processor-cells":
+    type: int
+    required: true
+    const: 0
+  track-remainders:
+    type: boolean

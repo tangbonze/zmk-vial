@@ -1,0 +1,3 @@
+description: FalbaTech ft_vial - trackball mode/DPI/axis action (scroll, snipe, CPI, invert, swap, auto-mouse)
+compatible: "zmk,behavior-ft-vial-trackball"
+include: one_param.yaml

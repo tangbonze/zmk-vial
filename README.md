@@ -15,7 +15,8 @@ way as a QMK + Vial keyboard. No firmware rebuild for keymap changes.
 | Lighting | yes | RGB underglow (`qmk_rgblight`) or single-colour backlight (`qmk_backlight`) |
 | Matrix tester | yes | |
 | Bluetooth keys | yes | in Keymap → **User**: BT 1-5, BT CLR, BT CLR ALL, BT next / prev, USB, BLE, USB/BLE |
-| Encoders | not yet | set them in ZMK Studio |
+| Encoders | yes | CW / CCW per layer via Vial (`vial_get_encoder` / `vial_set_encoder`) |
+| Trackball | yes | `zmk,input-processor-ft-vial` + `&ftv_tb` + Layout presets + `&mkp`/`&mmv`/`&msc` (with `--trackball`) |
 | Key overrides, QMK settings | no | |
 
 Everything is stored in the keyboard (Zephyr settings) and works over Bluetooth afterwards. Editing in Vial needs a

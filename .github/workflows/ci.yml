@@ -1,0 +1,125 @@
+name: Build Check (Trackball + Encoders)
+
+on: [push, pull_request, workflow_dispatch]
+
+jobs:
+  build-trackball:
+    runs-on: ubuntu-latest
+    container:
+      image: zmkfirmware/zmk-build-arm:stable
+    steps:
+      - name: Checkout zmk-vial
+        uses: actions/checkout@v4
+        with:
+          path: zmk-vial
+
+      - name: Create synthetic trackball test config
+        run: |
+          mkdir -p test-cfg/config/ft_vial
+          cat > test-cfg/config/west.yml << 'EOF'
+          manifest:
+            remotes:
+              - name: zmkfirmware
+                url-base: https://github.com/zmkfirmware
+            projects:
+              - name: zmk
+                remote: zmkfirmware
+                revision: main
+                import: app/west.yml
+            self:
+              path: config
+          EOF
+
+          python3 - << 'PY'
+          import json, lzma, re, subprocess
+          from pathlib import Path
+
+          # Reuse sofle_ft layout to generate a --trackball test header
+          src = Path('zmk-vial/keyboards/sofle_ft/ft_vial_keyboard.h').read_text()
+          arr = re.search(r'ftv_keyboard_definition\[\] = \{([^}]+)\}', src).group(1)
+          d = json.loads(lzma.decompress(bytes(int(x.strip(), 16) for x in arr.split(',') if x.strip())))
+          vial = {'name': 'Sofle TB Test', 'matrix': d['matrix'], 'layouts': d['layouts']}
+          pos = [int(x.strip()) for x in re.search(r'ftv_matrix_to_pos\[[^\]]+\] = \{([^}]+)\}', src).group(1).split(',') if x.strip()]
+          layout_list = [None] * 60
+          cols = d['matrix']['cols']
+          for idx, p in enumerate(pos):
+              if p >= 0:
+                  layout_list[p] = {'matrix': [idx // cols, idx % cols]}
+          kbd = {'layouts': {'LAYOUT': {'layout': layout_list}}}
+          Path('/tmp/vial.json').write_text(json.dumps(vial))
+          Path('/tmp/kbd.json').write_text(json.dumps(kbd))
+          subprocess.check_call([
+              'python3', 'zmk-vial/scripts/generate_ft_vial_keyboard.py',
+              'sofle_tb_test', '/tmp/vial.json', '/tmp/kbd.json',
+              'LAYOUT', 'none', '--trackball', '--out', 'test-cfg/config/ft_vial'
+          ])
+          PY
+
+          cat > test-cfg/config/sofle_left.conf << 'EOF'
+          CONFIG_ZMK_DISPLAY=y
+          CONFIG_EC11=y
+          CONFIG_EC11_TRIGGER_GLOBAL_THREAD=y
+          CONFIG_ZMK_POINTING=y
+          CONFIG_ZMK_BEHAVIOR_LOCAL_IDS=y
+          CONFIG_ZMK_KEYMAP_SETTINGS_STORAGE=y
+          CONFIG_ZMK_KEYMAP_LAYER_REORDERING=y
+          CONFIG_FT_VIAL=y
+          CONFIG_FT_VIAL_KEYBOARD="sofle_tb_test"
+          CONFIG_FT_VIAL_TRACKBALL=y
+          CONFIG_FT_VIAL_TB_AUTOMOUSE_LAYER=1
+          CONFIG_USB_HID_DEVICE_COUNT=2
+          CONFIG_HID_INTERRUPT_EP_MPS=32
+          CONFIG_USB_DEVICE_SN="vial:f64c2b3c"
+          CONFIG_ZMK_BEHAVIORS_QUEUE_SIZE=512
+          EOF
+
+      - name: Cache west modules
+        uses: actions/cache@v4
+        with:
+          path: |
+            test-cfg/modules/
+            test-cfg/tools/
+            test-cfg/zephyr/
+            test-cfg/bootloader/
+            test-cfg/zmk/
+          key: ${{ runner.os }}-zmk-vial-ci-${{ hashFiles('test-cfg/config/west.yml') }}
+
+      - name: West init & update
+        working-directory: test-cfg
+        run: |
+          west init -l config || true
+          west update --fetch-opt=--filter=tree:0
+          west zephyr-export
+
+      - name: Copy sofle.keymap with trackball nodes & build
+        run: |
+          cp test-cfg/zmk/app/boards/shields/sofle/sofle.keymap test-cfg/config/sofle.keymap
+          sed -i '1i #include <dt-bindings/zmk/pointing.h>' test-cfg/config/sofle.keymap
+          cat >> test-cfg/config/sofle.keymap << 'EOF'
+          / {
+              input_processors {
+                  ftv_tb_ip: ftv_tb_ip {
+                      compatible = "zmk,input-processor-ft-vial";
+                      #input-processor-cells = <0>;
+                  };
+              };
+              behaviors {
+                  ftv_mac: ftv_mac { compatible = "zmk,behavior-ft-vial-macro"; #binding-cells = <1>; };
+                  ftv_td: ftv_td { compatible = "zmk,behavior-ft-vial-tap-dance"; #binding-cells = <1>; };
+                  ftv_tb: ftv_tb { compatible = "zmk,behavior-ft-vial-trackball"; #binding-cells = <1>; };
+              };
+              ft_vial_refs {
+                  refs = <&kp &mt &lt &mo &to &tog &sl &sk &trans &none &bt &out &bootloader &sys_reset
+                          &caps_word &key_repeat &gresc &mkp &mmv &msc &ftv_mac &ftv_td &ftv_tb>;
+              };
+          };
+          &mmv_input_listener {
+              input-processors = <&ftv_tb_ip>;
+          };
+          EOF
+          cd test-cfg
+          west build -s zmk/app -d build -b nice_nano//zmk -- \
+            -DZMK_CONFIG="$PWD/config" \
+            -DSHIELD=sofle_left \
+            -DZEPHYR_EXTRA_MODULES="$GITHUB_WORKSPACE/zmk-vial"
+          grep -E "CONFIG_FT_VIAL=|CONFIG_FT_VIAL_TRACKBALL=" build/zephyr/.config

@@ -11,9 +11,11 @@
 #include <dt-bindings/zmk/backlight.h>
 #include <dt-bindings/zmk/modifiers.h>
 #include <dt-bindings/zmk/hid_usage_pages.h>
+#include <dt-bindings/zmk/pointing.h>
 
 #include "ft_vial_keycodes.h"
 #include "ft_vial_dynamic.h"
+#include "ft_vial_trackball.h"
 
 /* ZMK behavior device names (devicetree node names in app/dts/behaviors) */
 #define B_KP "key_press"
@@ -35,6 +37,9 @@
 #define B_REP "key_repeat"
 #define B_GESC "grave_escape"
 #define B_BL "bcklight"
+#define B_MKP "mouse_key_press"
+#define B_MMV "mouse_move"
+#define B_MSC "mouse_scroll"
 
 /* QMK quantum keycodes handled here (QK_BOOTLOADER is in ft_vial_keycodes.h) */
 #define QK_REBOOT 0x7C01
@@ -45,6 +50,18 @@
 #define QK_BACKLIGHT_ON 0x7800
 #define QK_TAP_DANCE 0x5700
 #define QK_MACRO 0x7700
+
+/* QMK mouse keycodes in Vial protocol 6 (0xCD..0xDC) */
+#define QK_MOUSE_CURSOR_UP 0x00CD
+#define QK_MOUSE_CURSOR_DOWN 0x00CE
+#define QK_MOUSE_CURSOR_LEFT 0x00CF
+#define QK_MOUSE_CURSOR_RIGHT 0x00D0
+#define QK_MOUSE_BUTTON_1 0x00D1
+#define QK_MOUSE_BUTTON_5 0x00D5
+#define QK_MOUSE_WHEEL_UP 0x00D9
+#define QK_MOUSE_WHEEL_DOWN 0x00DA
+#define QK_MOUSE_WHEEL_LEFT 0x00DB
+#define QK_MOUSE_WHEEL_RIGHT 0x00DC
 
 /* QMK QK_BACKLIGHT_ON.. (on, off, toggle, down, up, step) -> ZMK &bl commands */
 static const uint8_t bl_cmds[] = {BL_ON_CMD, BL_OFF_CMD, BL_TOG_CMD, BL_DEC_CMD, BL_INC_CMD, BL_CYCLE_CMD};
@@ -257,11 +274,48 @@ uint16_t ft_vial_binding_to_qmk(const struct zmk_behavior_binding *b) {
     if (is(b, B_GESC)) {
         return QK_GRAVE_ESCAPE;
     }
+    if (is(b, B_MKP)) {
+        for (uint8_t i = 0; i < 5; i++) {
+            if (b->param1 == BIT(i)) {
+                return QK_MOUSE_BUTTON_1 + i;
+            }
+        }
+        return OTHER;
+    }
+    if (is(b, B_MMV)) {
+        switch (b->param1) {
+        case MOVE_UP:
+            return QK_MOUSE_CURSOR_UP;
+        case MOVE_DOWN:
+            return QK_MOUSE_CURSOR_DOWN;
+        case MOVE_LEFT:
+            return QK_MOUSE_CURSOR_LEFT;
+        case MOVE_RIGHT:
+            return QK_MOUSE_CURSOR_RIGHT;
+        }
+        return OTHER;
+    }
+    if (is(b, B_MSC)) {
+        switch (b->param1) {
+        case SCRL_UP:
+            return QK_MOUSE_WHEEL_UP;
+        case SCRL_DOWN:
+            return QK_MOUSE_WHEEL_DOWN;
+        case SCRL_LEFT:
+            return QK_MOUSE_WHEEL_LEFT;
+        case SCRL_RIGHT:
+            return QK_MOUSE_WHEEL_RIGHT;
+        }
+        return OTHER;
+    }
     if (is(b, FTV_B_MACRO) && b->param1 < 0x80) {
         return QK_MACRO + b->param1;
     }
     if (is(b, FTV_B_TAP_DANCE) && b->param1 < 0x100) {
         return QK_TAP_DANCE + b->param1;
+    }
+    if (is(b, FTV_B_TRACKBALL) && b->param1 < (FTV_CUSTOM_COUNT - FTV_TB_SCROLL)) {
+        return QK_KB + FTV_TB_SCROLL + b->param1;
     }
     return OTHER;
 }
@@ -287,6 +341,27 @@ bool ft_vial_qmk_to_binding(uint16_t kc, struct zmk_behavior_binding *out) {
     }
     if (kc == QK_TRNS) {
         return make(out, B_TRANS, 0, 0);
+    }
+    if (kc >= QK_MOUSE_BUTTON_1 && kc <= QK_MOUSE_BUTTON_5) {
+        return make(out, B_MKP, BIT(kc - QK_MOUSE_BUTTON_1), 0);
+    }
+    switch (kc) {
+    case QK_MOUSE_CURSOR_UP:
+        return make(out, B_MMV, MOVE_UP, 0);
+    case QK_MOUSE_CURSOR_DOWN:
+        return make(out, B_MMV, MOVE_DOWN, 0);
+    case QK_MOUSE_CURSOR_LEFT:
+        return make(out, B_MMV, MOVE_LEFT, 0);
+    case QK_MOUSE_CURSOR_RIGHT:
+        return make(out, B_MMV, MOVE_RIGHT, 0);
+    case QK_MOUSE_WHEEL_UP:
+        return make(out, B_MSC, SCRL_UP, 0);
+    case QK_MOUSE_WHEEL_DOWN:
+        return make(out, B_MSC, SCRL_DOWN, 0);
+    case QK_MOUSE_WHEEL_LEFT:
+        return make(out, B_MSC, SCRL_LEFT, 0);
+    case QK_MOUSE_WHEEL_RIGHT:
+        return make(out, B_MSC, SCRL_RIGHT, 0);
     }
     if (kc <= 0xFF) {
         uint32_t u = basic_to_usage(kc);
@@ -373,6 +448,9 @@ bool ft_vial_qmk_to_binding(uint16_t kc, struct zmk_behavior_binding *out) {
             return make(out, B_OUT, OUT_BLE, 0);
         case FTV_OUT_TOG:
             return make(out, B_OUT, OUT_TOG, 0);
+        }
+        if (n >= FTV_TB_SCROLL) {
+            return make(out, FTV_B_TRACKBALL, n - FTV_TB_SCROLL, 0);
         }
     }
     return false; /* FTV_ZMK_OTHER and anything unknown: keep the existing binding */
