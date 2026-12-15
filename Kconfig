@@ -44,6 +44,11 @@ config FT_VIAL_TAPPING_TERM_MS
     default 200
     depends on FT_VIAL
 
+config FT_VIAL_ENCODER_TAP_MS
+    int "Duration (ms) of each encoder rotation key press"
+    default 5
+    depends on FT_VIAL
+
 config FT_VIAL_INSECURE
     bool "No Vial unlock needed (test builds only)"
     depends on FT_VIAL

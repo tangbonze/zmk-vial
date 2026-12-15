@@ -18,6 +18,7 @@
 #define QK_TOGGLE_LAYER 0x5260
 #define QK_ONE_SHOT_LAYER 0x5280
 #define QK_ONE_SHOT_MOD 0x52A0
+#define QK_BOOTLOADER 0x7C00
 #define QK_KB 0x7E00
 
 /* Custom keycodes (QK_KB + n), listed in the same order as "customKeycodes" in vial.json */

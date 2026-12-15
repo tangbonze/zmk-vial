@@ -36,8 +36,7 @@
 #define B_GESC "grave_escape"
 #define B_BL "bcklight"
 
-/* QMK quantum keycodes handled here */
-#define QK_BOOTLOADER 0x7C00
+/* QMK quantum keycodes handled here (QK_BOOTLOADER is in ft_vial_keycodes.h) */
 #define QK_REBOOT 0x7C01
 #define QK_GRAVE_ESCAPE 0x7C16
 #define QK_CAPS_WORD_TOGGLE 0x7C73

@@ -29,6 +29,12 @@ int ftv_combo_set(uint8_t idx, const uint8_t *in10);
 /* Called first for every position event (combos, tap dance interruption). Returns a ZMK_EV_* code. */
 int ftv_dynamic_position_event(const zmk_event_t *eh);
 
+/* Encoders: ZMK sensors (dir: 0 = CCW, 1 = CW, matching Vial protocol) */
+uint16_t ftv_encoder_get(uint8_t layer, uint8_t idx, uint8_t dir);
+void ftv_encoder_set(uint8_t layer, uint8_t idx, uint8_t dir, uint16_t kc);
+void ftv_encoder_reset(void);
+int ftv_dynamic_sensor_event(const zmk_event_t *eh);
+
 /* VIA lighting (qmk_rgblight channel). Returns false if not handled. */
 bool ftv_lighting_get(uint8_t *data);
 bool ftv_lighting_set(const uint8_t *data);

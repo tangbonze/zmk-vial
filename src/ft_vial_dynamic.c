@@ -13,6 +13,7 @@
  * - lighting: the VIA qmk_rgblight values mapped to ZMK RGB underglow.
  */
 #include <string.h>
+#include <stdlib.h>
 #include <zephyr/kernel.h>
 #include <zephyr/device.h>
 #include <zephyr/settings/settings.h>
@@ -23,7 +24,10 @@
 #include <zmk/behavior.h>
 #include <zmk/behavior_queue.h>
 #include <zmk/keymap.h>
+#include <zmk/sensors.h>
+#include <zmk/virtual_key_position.h>
 #include <zmk/events/position_state_changed.h>
+#include <zmk/events/sensor_event.h>
 #if IS_ENABLED(CONFIG_ZMK_RGB_UNDERGLOW)
 #include <zmk/rgb_underglow.h>
 #endif
@@ -53,10 +57,13 @@ BUILD_ASSERT(sizeof(struct td_entry) == 10 && sizeof(struct combo_entry) == 10);
 static uint8_t macros[MACRO_SIZE];
 static struct td_entry tds[TD_COUNT];
 static struct combo_entry combos[COMBO_COUNT];
+#if ZMK_KEYMAP_HAS_SENSORS && ZMK_KEYMAP_SENSORS_LEN > 0
+static uint16_t encoders[ZMK_KEYMAP_LAYERS_LEN][ZMK_KEYMAP_SENSORS_LEN][2];
+#endif
 
 /* ---------------------------------------------------------------- storage */
 
-static uint8_t dirty; /* bit0 macros, bit1 tap dance, bit2 combos */
+static uint8_t dirty; /* bit0 macros, bit1 tap dance, bit2 combos, bit3 encoders */
 static struct k_work_delayable store_work;
 
 static void store_work_cb(struct k_work *w) {
@@ -69,6 +76,11 @@ static void store_work_cb(struct k_work *w) {
     if (dirty & BIT(2)) {
         settings_save_one("ft_vial/cb", combos, sizeof(combos));
     }
+#if ZMK_KEYMAP_HAS_SENSORS && ZMK_KEYMAP_SENSORS_LEN > 0
+    if (dirty & BIT(3)) {
+        settings_save_one("ft_vial/enc", encoders, sizeof(encoders));
+    }
+#endif
     dirty = 0;
 }
 
@@ -80,17 +92,25 @@ static void mark_dirty(uint8_t bit) {
 static int ftv_settings_set(const char *name, size_t len, settings_read_cb read_cb, void *cb_arg) {
     void *dst = NULL;
     size_t size = 0;
+    bool zero_init = true;
     if (!strcmp(name, "m")) {
         dst = macros, size = sizeof(macros);
     } else if (!strcmp(name, "td")) {
         dst = tds, size = sizeof(tds);
     } else if (!strcmp(name, "cb")) {
         dst = combos, size = sizeof(combos);
+#if ZMK_KEYMAP_HAS_SENSORS && ZMK_KEYMAP_SENSORS_LEN > 0
+    } else if (!strcmp(name, "enc")) {
+        dst = encoders, size = sizeof(encoders);
+        zero_init = false; /* keep stock DTS defaults for any newly added layers */
+#endif
     }
     if (dst == NULL) {
         return -ENOENT;
     }
-    memset(dst, 0, size);
+    if (zero_init) {
+        memset(dst, 0, size);
+    }
     int r = read_cb(cb_arg, dst, MIN(len, size));
     return r < 0 ? r : 0;
 }
@@ -580,6 +600,175 @@ int ftv_dynamic_position_event(const zmk_event_t *eh) {
     return ev->state ? combo_down(ev) : combo_up(ev);
 }
 
+/* ---------------------------------------------------------------- encoders */
+
+#if ZMK_KEYMAP_HAS_SENSORS && ZMK_KEYMAP_SENSORS_LEN > 0
+
+#define _FTV_SENSOR_ENTRY(idx, layer)                                                              \
+    {                                                                                              \
+        .behavior_dev = DEVICE_DT_NAME(DT_PHANDLE_BY_IDX(layer, sensor_bindings, idx)),            \
+        .param1 = COND_CODE_0(DT_PHA_HAS_CELL_AT_IDX(layer, sensor_bindings, idx, param1), (0),    \
+                              (DT_PHA_BY_IDX(layer, sensor_bindings, idx, param1))),               \
+        .param2 = COND_CODE_0(DT_PHA_HAS_CELL_AT_IDX(layer, sensor_bindings, idx, param2), (0),    \
+                              (DT_PHA_BY_IDX(layer, sensor_bindings, idx, param2))),               \
+    }
+
+#define _FTV_SENSOR_LAYER(node)                                                                    \
+    COND_CODE_1(                                                                                   \
+        DT_NODE_HAS_PROP(node, sensor_bindings),                                                   \
+        ({LISTIFY(DT_PROP_LEN(node, sensor_bindings), _FTV_SENSOR_ENTRY, (, ), node)}),            \
+        ({}))
+
+#define _FTV_LAYERS_FOREACH_SEP(_fn, _sep)                                                         \
+    COND_CODE_1(IS_ENABLED(CONFIG_ZMK_KEYMAP_LAYER_REORDERING),                                    \
+                (DT_FOREACH_CHILD_SEP(DT_INST(0, zmk_keymap), _fn, _sep)),                         \
+                (DT_FOREACH_CHILD_STATUS_OKAY_SEP(DT_INST(0, zmk_keymap), _fn, _sep)))
+
+static const struct zmk_behavior_binding
+    stock_sensors[ZMK_KEYMAP_LAYERS_LEN][ZMK_KEYMAP_SENSORS_LEN] = {
+        _FTV_LAYERS_FOREACH_SEP(_FTV_SENSOR_LAYER, (, ))};
+
+static struct sensor_value enc_remainder[ZMK_KEYMAP_SENSORS_LEN];
+
+static void load_stock_encoders(void) {
+    for (int l = 0; l < ZMK_KEYMAP_LAYERS_LEN; l++) {
+        for (int s = 0; s < ZMK_KEYMAP_SENSORS_LEN; s++) {
+            const struct zmk_behavior_binding *sb = &stock_sensors[l][s];
+            if (sb->behavior_dev == NULL || strcmp(sb->behavior_dev, "transparent") == 0) {
+                encoders[l][s][0] = QK_TRNS;
+                encoders[l][s][1] = QK_TRNS;
+            } else if (strcmp(sb->behavior_dev, "none") == 0) {
+                encoders[l][s][0] = QK_NO;
+                encoders[l][s][1] = QK_NO;
+            } else if (strcmp(sb->behavior_dev, "enc_key_press") == 0) {
+                struct zmk_behavior_binding kp = {.behavior_dev = "key_press"};
+                kp.param1 = sb->param2; /* CCW -> dir 0 */
+                encoders[l][s][0] = ft_vial_binding_to_qmk(&kp);
+                kp.param1 = sb->param1; /* CW -> dir 1 */
+                encoders[l][s][1] = ft_vial_binding_to_qmk(&kp);
+            } else {
+                encoders[l][s][0] = QK_KB + FTV_ZMK_OTHER;
+                encoders[l][s][1] = QK_KB + FTV_ZMK_OTHER;
+            }
+        }
+    }
+}
+
+uint16_t ftv_encoder_get(uint8_t layer, uint8_t idx, uint8_t dir) {
+    zmk_keymap_layer_id_t id = zmk_keymap_layer_index_to_id(layer);
+    if (id == ZMK_KEYMAP_LAYER_ID_INVAL || id >= ZMK_KEYMAP_LAYERS_LEN ||
+        idx >= ZMK_KEYMAP_SENSORS_LEN || dir > 1) {
+        return QK_NO;
+    }
+    return encoders[id][idx][dir];
+}
+
+void ftv_encoder_set(uint8_t layer, uint8_t idx, uint8_t dir, uint16_t kc) {
+    zmk_keymap_layer_id_t id = zmk_keymap_layer_index_to_id(layer);
+    if (id == ZMK_KEYMAP_LAYER_ID_INVAL || id >= ZMK_KEYMAP_LAYERS_LEN ||
+        idx >= ZMK_KEYMAP_SENSORS_LEN || dir > 1) {
+        return;
+    }
+    if (kc == QK_KB + FTV_ZMK_OTHER || encoders[id][idx][dir] == kc) {
+        return;
+    }
+    encoders[id][idx][dir] = kc;
+    mark_dirty(BIT(3));
+}
+
+void ftv_encoder_reset(void) {
+    dirty &= ~BIT(3);
+    load_stock_encoders();
+    settings_delete("ft_vial/enc");
+}
+
+static uint16_t resolve_encoder_kc(uint8_t sensor_index, uint8_t dir) {
+    zmk_keymap_layer_id_t def_id = zmk_keymap_layer_default();
+    for (int layer_idx = ZMK_KEYMAP_LAYERS_LEN - 1; layer_idx >= 0; layer_idx--) {
+        zmk_keymap_layer_id_t id = zmk_keymap_layer_index_to_id(layer_idx);
+        if (id == ZMK_KEYMAP_LAYER_ID_INVAL || id >= ZMK_KEYMAP_LAYERS_LEN ||
+            !zmk_keymap_layer_active(id)) {
+            continue;
+        }
+        uint16_t kc = encoders[id][sensor_index][dir];
+        if (kc != QK_TRNS) {
+            return kc;
+        }
+        if (id == def_id) {
+            return QK_NO;
+        }
+    }
+    return QK_NO;
+}
+
+int ftv_dynamic_sensor_event(const zmk_event_t *eh) {
+    const struct zmk_sensor_event *ev = as_zmk_sensor_event(eh);
+    if (ev == NULL || ev->sensor_index >= ZMK_KEYMAP_SENSORS_LEN || ev->channel_data_size == 0) {
+        return ZMK_EV_EVENT_BUBBLE;
+    }
+    const struct zmk_sensor_config *cfg = zmk_sensors_get_config_at_index(ev->sensor_index);
+    if (cfg == NULL) {
+        return ZMK_EV_EVENT_BUBBLE;
+    }
+
+    const struct sensor_value value = ev->channel_data[0].value;
+    uint8_t approx_dir = (value.val1 > 0 || (value.val1 == 0 && value.val2 > 0)) ? 1 : 0;
+    if (resolve_encoder_kc(ev->sensor_index, approx_dir) == QK_KB + FTV_ZMK_OTHER) {
+        return ZMK_EV_EVENT_BUBBLE; /* let ZMK's own sensor-bindings handle it */
+    }
+
+    int triggers;
+    if (value.val1 == 0) {
+        triggers = value.val2;
+    } else {
+        struct sensor_value *rem = &enc_remainder[ev->sensor_index];
+        rem->val1 += value.val1;
+        rem->val2 += value.val2;
+        if (abs(rem->val2) >= 1000000) {
+            rem->val1 += rem->val2 / 1000000;
+            rem->val2 %= 1000000;
+        }
+        int trigger_degrees = 360 / MAX(1, cfg->triggers_per_rotation);
+        triggers = rem->val1 / trigger_degrees;
+        rem->val1 %= trigger_degrees;
+    }
+    if (triggers == 0) {
+        return ZMK_EV_EVENT_HANDLED;
+    }
+
+    uint8_t dir = triggers > 0 ? 1 : 0; /* 1 = CW, 0 = CCW */
+    int count = triggers > 0 ? triggers : -triggers;
+    uint16_t kc = resolve_encoder_kc(ev->sensor_index, dir);
+    if (kc == QK_KB + FTV_ZMK_OTHER) {
+        return ZMK_EV_EVENT_BUBBLE;
+    }
+    struct zmk_behavior_binding b;
+    if (kc != QK_NO && kc != QK_TRNS && ft_vial_qmk_to_binding(kc, &b)) {
+        struct zmk_behavior_binding_event bev = {
+            .layer = zmk_keymap_highest_layer_active(),
+            .position = ZMK_VIRTUAL_KEY_POSITION_SENSOR(ev->sensor_index),
+            .timestamp = ev->timestamp,
+#if IS_ENABLED(CONFIG_ZMK_SPLIT)
+            .source = ZMK_POSITION_STATE_CHANGE_SOURCE_LOCAL,
+#endif
+        };
+        for (int i = 0; i < count; i++) {
+            zmk_behavior_queue_add(&bev, b, true, CONFIG_FT_VIAL_ENCODER_TAP_MS);
+            zmk_behavior_queue_add(&bev, b, false, 0);
+        }
+    }
+    return ZMK_EV_EVENT_HANDLED;
+}
+
+#else
+
+uint16_t ftv_encoder_get(uint8_t layer, uint8_t idx, uint8_t dir) { return QK_NO; }
+void ftv_encoder_set(uint8_t layer, uint8_t idx, uint8_t dir, uint16_t kc) {}
+void ftv_encoder_reset(void) {}
+int ftv_dynamic_sensor_event(const zmk_event_t *eh) { return ZMK_EV_EVENT_BUBBLE; }
+
+#endif /* ZMK_KEYMAP_HAS_SENSORS && ZMK_KEYMAP_SENSORS_LEN > 0 */
+
 /* ---------------------------------------------------------------- lighting (VIA qmk_rgblight / qmk_backlight) */
 
 #if IS_ENABLED(CONFIG_ZMK_RGB_UNDERGLOW)
@@ -689,6 +878,9 @@ static int ftv_dynamic_init(void) {
     k_work_init_delayable(&store_work, store_work_cb);
     k_work_init_delayable(&td.timer, td_timer_cb);
     k_work_init_delayable(&combo_timer, combo_timer_cb);
+#if ZMK_KEYMAP_HAS_SENSORS && ZMK_KEYMAP_SENSORS_LEN > 0
+    load_stock_encoders();
+#endif
     return 0;
 }
 SYS_INIT(ftv_dynamic_init, APPLICATION, 90);

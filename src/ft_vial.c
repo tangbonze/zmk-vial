@@ -20,8 +20,10 @@
 #include <zephyr/logging/log.h>
 
 #include <zmk/keymap.h>
+#include <zmk/sensors.h>
 #include <zmk/event_manager.h>
 #include <zmk/events/position_state_changed.h>
+#include <zmk/events/sensor_event.h>
 #include <dt-bindings/zmk/reset.h>
 
 #include "ft_vial_keycodes.h"
@@ -62,6 +64,8 @@ enum {
     vial_get_keyboard_id = 0x00,
     vial_get_size = 0x01,
     vial_get_def = 0x02,
+    vial_get_encoder = 0x03,
+    vial_set_encoder = 0x04,
     vial_get_unlock_status = 0x05,
     vial_unlock_start = 0x06,
     vial_unlock_poll = 0x07,
@@ -88,15 +92,26 @@ static uint8_t pressed[(FTV_KEY_COUNT + 7) / 8];
 
 static bool is_pressed(int pos) { return pos >= 0 && pos < FTV_KEY_COUNT && (pressed[pos / 8] & BIT(pos % 8)); }
 
-static int ft_vial_position_listener(const zmk_event_t *eh) {
+static int ft_vial_listener(const zmk_event_t *eh) {
     const struct zmk_position_state_changed *ev = as_zmk_position_state_changed(eh);
-    if (ev && ev->position < FTV_KEY_COUNT) {
-        WRITE_BIT(pressed[ev->position / 8], ev->position % 8, ev->state);
+    if (ev) {
+        if (ev->position < FTV_KEY_COUNT) {
+            WRITE_BIT(pressed[ev->position / 8], ev->position % 8, ev->state);
+        }
+        return ftv_dynamic_position_event(eh); /* combos, tap dance interruption */
     }
-    return ftv_dynamic_position_event(eh); /* combos, tap dance interruption */
+#if ZMK_KEYMAP_HAS_SENSORS
+    if (as_zmk_sensor_event(eh) != NULL) {
+        return ftv_dynamic_sensor_event(eh);
+    }
+#endif
+    return ZMK_EV_EVENT_BUBBLE;
 }
-ZMK_LISTENER(ft_vial, ft_vial_position_listener);
+ZMK_LISTENER(ft_vial, ft_vial_listener);
 ZMK_SUBSCRIPTION(ft_vial, zmk_position_state_changed);
+#if ZMK_KEYMAP_HAS_SENSORS
+ZMK_SUBSCRIPTION(ft_vial, zmk_sensor_event);
+#endif
 
 static int rc_to_pos(uint8_t row, uint8_t col) {
     if (row >= FTV_ROWS || col >= FTV_COLS) {
@@ -187,6 +202,24 @@ static void handle_vial(uint8_t *msg) {
         }
         uint32_t len = MIN(EPSIZE, sizeof(ftv_keyboard_definition) - start);
         memcpy(msg, &ftv_keyboard_definition[start], len);
+        break;
+    }
+    case vial_get_encoder: {
+        uint8_t layer = msg[2], idx = msg[3];
+        uint16_t ccw = ftv_encoder_get(layer, idx, 0);
+        uint16_t cw = ftv_encoder_get(layer, idx, 1);
+        msg[0] = ccw >> 8;
+        msg[1] = ccw & 0xFF;
+        msg[2] = cw >> 8;
+        msg[3] = cw & 0xFF;
+        break;
+    }
+    case vial_set_encoder: {
+        uint16_t kc = (msg[5] << 8) | msg[6];
+        if (kc == QK_BOOTLOADER && !vial_unlocked) {
+            break;
+        }
+        ftv_encoder_set(msg[2], msg[3], msg[4], kc);
         break;
     }
     case vial_get_unlock_status:
@@ -329,6 +362,7 @@ static void handle(uint8_t *data) {
         break;
     case id_dynamic_keymap_reset:
         zmk_keymap_reset_settings();
+        ftv_encoder_reset();
         break;
     case id_dynamic_keymap_macro_get_count:
         d[0] = ftv_macro_count();
