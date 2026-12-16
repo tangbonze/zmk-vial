@@ -155,7 +155,11 @@ static void am_on_cb(struct k_work *w) {
         return;
     }
     zmk_keymap_layer_id_t id = zmk_keymap_layer_index_to_id(l);
+#ifdef ZMK_KEYMAP_LAYERS_FOREACH
     if (id != ZMK_KEYMAP_LAYER_ID_INVAL && zmk_keymap_layer_activate(id, false) == 0) {
+#else
+    if (id != ZMK_KEYMAP_LAYER_ID_INVAL && zmk_keymap_layer_activate(id) == 0) {
+#endif
         am_active = true;
     }
 }
@@ -169,7 +173,11 @@ static void am_off_cb(struct k_work *w) {
     am_active = false;
     zmk_keymap_layer_id_t id = zmk_keymap_layer_index_to_id(l);
     if (id != ZMK_KEYMAP_LAYER_ID_INVAL && zmk_keymap_layer_active(id)) {
+#ifdef ZMK_KEYMAP_LAYERS_FOREACH
         zmk_keymap_layer_deactivate(id, false);
+#else
+        zmk_keymap_layer_deactivate(id);
+#endif
     }
 }
 
