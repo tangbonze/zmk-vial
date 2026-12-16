@@ -25,6 +25,7 @@
 #include <zmk/hid.h>
 #include <zmk/keymap.h>
 #include <zmk/keys.h>
+#include <zmk/virtual_key_position.h>
 
 #include "ft_vial_qs.h"
 
@@ -169,7 +170,7 @@ static void osk_send_kp(uint32_t encoded, bool pressed, int64_t ts) {
 #endif
     struct zmk_behavior_binding_event bev = {
         .layer = zmk_keymap_highest_layer_active(),
-        .position = ZMK_KEYMAP_LEN,
+        .position = ZMK_VIRTUAL_KEY_POSITION_COMBO(ZMK_COMBOS_LEN),
         .timestamp = ts,
 #if IS_ENABLED(CONFIG_ZMK_SPLIT)
         .source = ZMK_POSITION_STATE_CHANGE_SOURCE_LOCAL,
