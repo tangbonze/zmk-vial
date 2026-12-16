@@ -24,46 +24,6 @@ USB data cable to the central (left) half. ZMK Studio keeps working alongside.
 
 Tested on nice!nano v2: Corne (Bluetooth split and wired TRRS split), Redox, plus a bare nice!nano.
 
-## Ready-to-flash firmware (no compiling)
-
-For FalbaTech keyboards with nice!nano v2 there are ready `.uf2` files in
-**[Releases](https://github.com/falbatech/zmk-vial/releases/latest)**, one zip per keyboard (both halves, solo
-variants, settings reset, manuals). Flash: double-tap RESET, a **NICENANO** drive appears, copy the file.
-
-| Keyboard | Zip in Releases | Notes |
-|---|---|---|
-| Redox FT | `falbatech-redox_ft-zmk-vial.zip` | split, solo left, solo right |
-| Sofle FT | `falbatech-sofle_ft-zmk-vial.zip` | with / without encoders |
-| ErgoDash FT A / B | `falbatech-ergodash_ft-zmk-vial.zip` | A (68 keys) and B (70 keys), split and solo |
-| Atreus42 FT | `falbatech-atreus42_ft-zmk-vial.zip` | one piece |
-| Atreus62 FT | `falbatech-atreus62_ft-zmk-vial.zip` | one piece |
-| Corne FT | `falbatech-corne_ft-zmk-vial.zip` | Bluetooth split, plus wired TRRS split (needs a second data wire, see the zip) |
-| Corne mini FT | `falbatech-corne_mini_ft-zmk-vial.zip` | |
-| Lets Split FT | `falbatech-lets_split_ft-zmk-vial.zip` | |
-| Minidox FT | `falbatech-minidox_ft-zmk-vial.zip` | |
-| Zyra FT | `falbatech-zyra_ft-zmk-vial.zip` | home row mods, mouse keys (shown as ZMK in Vial) |
-
-### Manuals (PDF, English and Polish)
-
-Each manual shows **every layer of the factory layout** as a diagram, how to reach each layer, and how to use Vial (macros, tap dance, combos), Bluetooth and flashing.
-
-| Keyboard | English | Polski |
-|---|---|---|
-| Redox FT | [Manual](docs/manuals/RedoxFT_ZMK_Vial_Manual_EN.pdf) | [Instrukcja](docs/manuals/RedoxFT_ZMK_Vial_Instrukcja_PL.pdf) |
-| Redox FT solo (left / right) | [Manual](docs/manuals/RedoxFT_Solo_ZMK_Vial_Manual_EN.pdf) | [Instrukcja](docs/manuals/RedoxFT_Solo_ZMK_Vial_Instrukcja_PL.pdf) |
-| Sofle FT | [Manual](docs/manuals/SofleFT_ZMK_Vial_Manual_EN.pdf) | [Instrukcja](docs/manuals/SofleFT_ZMK_Vial_Instrukcja_PL.pdf) |
-| ErgoDash FT A | [Manual](docs/manuals/ErgoDashFT_A_ZMK_Vial_Manual_EN.pdf) | [Instrukcja](docs/manuals/ErgoDashFT_A_ZMK_Vial_Instrukcja_PL.pdf) |
-| ErgoDash FT B | [Manual](docs/manuals/ErgoDashFT_B_ZMK_Vial_Manual_EN.pdf) | [Instrukcja](docs/manuals/ErgoDashFT_B_ZMK_Vial_Instrukcja_PL.pdf) |
-| ErgoDash FT A solo | [Manual](docs/manuals/ErgoDashFT_A_Solo_ZMK_Vial_Manual_EN.pdf) | [Instrukcja](docs/manuals/ErgoDashFT_A_Solo_ZMK_Vial_Instrukcja_PL.pdf) |
-| ErgoDash FT B solo | [Manual](docs/manuals/ErgoDashFT_B_Solo_ZMK_Vial_Manual_EN.pdf) | [Instrukcja](docs/manuals/ErgoDashFT_B_Solo_ZMK_Vial_Instrukcja_PL.pdf) |
-| Atreus42 FT | [Manual](docs/manuals/Atreus42FT_ZMK_Vial_Manual_EN.pdf) | [Instrukcja](docs/manuals/Atreus42FT_ZMK_Vial_Instrukcja_PL.pdf) |
-| Atreus62 FT | [Manual](docs/manuals/Atreus62FT_ZMK_Vial_Manual_EN.pdf) | [Instrukcja](docs/manuals/Atreus62FT_ZMK_Vial_Instrukcja_PL.pdf) |
-| Corne FT | [Manual](docs/manuals/CorneFT_ZMK_Vial_Manual_EN.pdf) | [Instrukcja](docs/manuals/CorneFT_ZMK_Vial_Instrukcja_PL.pdf) |
-| Corne mini FT | [Manual](docs/manuals/CorneMiniFT_ZMK_Vial_Manual_EN.pdf) | [Instrukcja](docs/manuals/CorneMiniFT_ZMK_Vial_Instrukcja_PL.pdf) |
-| Lets Split FT | [Manual](docs/manuals/LetsSplitFT_ZMK_Vial_Manual_EN.pdf) | [Instrukcja](docs/manuals/LetsSplitFT_ZMK_Vial_Instrukcja_PL.pdf) |
-| Minidox FT | [Manual](docs/manuals/MinidoxFT_ZMK_Vial_Manual_EN.pdf) | [Instrukcja](docs/manuals/MinidoxFT_ZMK_Vial_Instrukcja_PL.pdf) |
-| Zyra FT | [Manual](docs/manuals/ZyraFT_ZMK_Vial_Manual_EN.pdf) | [Instrukcja](docs/manuals/ZyraFT_ZMK_Vial_Instrukcja_PL.pdf) |
-
 ## How it works
 
 - A second USB HID interface (raw HID, usage page 0xFF60, 32-byte reports) like QMK's, and the Vial USB serial
