@@ -1,7 +1,5 @@
 # zmk-vial: use the Vial app with ZMK keyboards
 
-[![Buy me a coffee](https://img.shields.io/badge/Buy%20me%20a%20coffee-PayPal-0070ba?logo=paypal&logoColor=white)](https://www.paypal.com/paypalme/falbatech)
-
 A ZMK module that makes a wireless (or wired) ZMK keyboard speak the **Vial** protocol, so you can configure it
 in the regular Vial app ([vial.rocks](https://vial.rocks) or [get.vial.today](https://get.vial.today)), the same
 way as a QMK + Vial keyboard. No firmware rebuild for keymap changes.
@@ -224,16 +222,6 @@ west build -s zmk/app -b nice_nano//zmk -- \
 - On the nRF52840, P0.09 and P0.10 (Pro Micro D10 / D16) are NFC pins. If your board uses them (backlight PWM,
   wired split UART...), add `&uicr { nfct-pins-as-gpios; };` to the shield.
 - Wired split over TRRS works with ZMK's wired split transport, which needs **two** data wires (full-duplex UART).
-
-The `keyboards/` folder holds the data for FalbaTech keyboards (Redox FT, Sofle FT, ErgoDash FT, Atreus42 FT,
-Atreus62 FT, Corne FT, Corne mini FT, Lets Split FT, Minidox FT, Zyra FT) as examples.
-
-## Support
-
-If this saves you time, you can [buy me a coffee](https://www.paypal.com/paypalme/falbatech). Thank you!
-
-Made by [FalbaTech](https://falbatech.click). Not affiliated with the Vial, VIA, QMK or ZMK projects; Vial is a
-separate open source project by its authors.
 
 ## License
 
