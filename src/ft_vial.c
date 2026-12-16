@@ -298,6 +298,8 @@ static void handle_vial(uint8_t *msg) {
         msg[2] = unlock_counter;
         break;
     case vial_lock:
+        unlock_in_progress = 0;
+        unlock_counter = 0;
         vial_unlocked = IS_ENABLED(CONFIG_FT_VIAL_INSECURE);
         break;
     case vial_qmk_settings_query:
@@ -367,7 +369,8 @@ static void handle(uint8_t *data) {
     if (unlock_in_progress && !(data[0] == id_vial_prefix &&
                                 (data[1] == vial_get_keyboard_id || data[1] == vial_get_size ||
                                  data[1] == vial_get_def || data[1] == vial_get_unlock_status ||
-                                 data[1] == vial_unlock_start || data[1] == vial_unlock_poll))) {
+                                 data[1] == vial_unlock_start || data[1] == vial_unlock_poll ||
+                                 data[1] == vial_lock))) {
         return;
     }
 
