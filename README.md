@@ -18,8 +18,9 @@ way as a QMK + Vial keyboard. No firmware rebuild for keymap changes.
 | Key overrides | yes | 8 entries, layer mask, trigger/negative/suppressed mods, activation options |
 | QMK settings | partial | Combo Term, Grave Escape, One Shot Keys (`&sk` timeout & tap-toggle), Tap Code Delay, Magic swaps/no-GUI (NKRO is compile-time in ZMK) |
 
-Everything is stored in the keyboard (Zephyr settings) and works over Bluetooth afterwards. Editing in Vial needs a
-USB data cable to the central (left) half. ZMK Studio keeps working alongside.
+Settings are stored on the keyboard and apply to both USB and Bluetooth typing. Stock Vial Web and stock Vial
+desktop can configure the keyboard over USB. A BLE-capable Vial desktop build can also configure it
+wirelessly when the firmware enables the optional GATT service. ZMK Studio can run alongside Vial.
 
 Tested on nice!nano v2: Corne (Bluetooth split and wired TRRS split), Redox, plus a bare nice!nano.
 
@@ -104,7 +105,18 @@ Append to your `.keymap`:
                            &caps_word &key_repeat &gresc &rgb_ug &ftv_mac &ftv_td>; }; };
 ```
 
-Build as usual. In Vial: **Start Vial**, pick the keyboard.
+Build as usual. In Vial, select the keyboard.
+
+### Optional Bluetooth configuration
+
+Add `CONFIG_FT_VIAL_BLE=y` to the Bluetooth-capable central's configuration alongside the USB options above.
+Keep the two USB HID interfaces and the Vial serial marker for stock Vial compatibility.
+
+Pair the keyboard with the computer for typing, open the BLE-capable Vial desktop app, click **Connect Bluetooth**
+and choose the keyboard. The encrypted GATT service uses the same commands and settings as USB. To go back to
+USB editing, disconnect the Bluetooth session in the app first. Vial's physical unlock still applies to features
+such as macro editing and the matrix tester.
+
 
 ## Trackball setup & compiling
 

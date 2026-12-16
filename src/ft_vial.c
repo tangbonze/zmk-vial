@@ -15,6 +15,7 @@
 #include <zephyr/init.h>
 #include <zephyr/sys/reboot.h>
 #include <zephyr/sys/byteorder.h>
+#include "ft_vial_transport.h"
 #include <zephyr/usb/usb_device.h>
 #include <zephyr/usb/class/usb_hid.h>
 #include <zephyr/logging/log.h>
@@ -83,7 +84,14 @@ enum {
 #define UNLOCK_COUNTER_MAX 50
 
 static const struct device *hid_dev;
-static uint8_t rx[EPSIZE];
+struct vial_request {
+    struct bt_conn *conn;
+    uint8_t sequence;
+    uint8_t data[EPSIZE];
+};
+
+K_MSGQ_DEFINE(vial_requests, sizeof(struct vial_request), 4, 4);
+static bool bootloader_requested;
 static uint8_t tx[EPSIZE];
 static struct k_work rx_work;
 static struct k_work_delayable save_work;
@@ -480,9 +488,7 @@ static void handle(uint8_t *data) {
         if (!vial_unlocked) {
             break;
         }
-        hid_int_ep_write(hid_dev, data, EPSIZE, NULL);
-        k_msleep(100);
-        sys_reboot(RST_UF2);
+        bootloader_requested = true;
         break;
     case id_vial_prefix:
         handle_vial(data);
@@ -493,16 +499,63 @@ static void handle(uint8_t *data) {
     }
 }
 
-static void rx_work_cb(struct k_work *work) {
-    memcpy(tx, rx, EPSIZE);
-    handle(tx);
+static bool reply_usb(const uint8_t *data) {
+    memcpy(tx, data, EPSIZE);
     for (int i = 0; i < 10; i++) {
         int err = hid_int_ep_write(hid_dev, tx, EPSIZE, NULL);
         if (err != -EAGAIN) {
-            break;
+            return err == 0;
         }
         k_msleep(2);
     }
+    return false;
+}
+
+static void rx_work_cb(struct k_work *work) {
+    struct vial_request request;
+    while (k_msgq_get(&vial_requests, &request, K_NO_WAIT) == 0) {
+#if IS_ENABLED(CONFIG_FT_VIAL_BLE)
+        bool allowed = ft_vial_ble_can_process(request.conn);
+        if (ft_vial_ble_take_relock()) {
+            vial_unlocked = IS_ENABLED(CONFIG_FT_VIAL_INSECURE);
+            unlock_in_progress = 0;
+        }
+        if (!allowed) {
+            if (request.conn) {
+                ft_vial_ble_complete(request.conn);
+                bt_conn_unref(request.conn);
+            }
+            continue;
+        }
+#endif
+        bootloader_requested = false;
+        handle(request.data);
+        bool replied;
+#if IS_ENABLED(CONFIG_FT_VIAL_BLE)
+        if (request.conn) {
+            replied = ft_vial_ble_reply(request.conn, request.sequence, request.data);
+            ft_vial_ble_complete(request.conn);
+            bt_conn_unref(request.conn);
+        } else
+#endif
+        {
+            replied = reply_usb(request.data);
+        }
+        if (bootloader_requested && replied) {
+            k_msleep(100);
+            sys_reboot(RST_UF2);
+        }
+    }
+}
+
+int ft_vial_submit(struct bt_conn *conn, uint8_t sequence, const uint8_t *data) {
+    struct vial_request request = {.conn = conn, .sequence = sequence};
+    memcpy(request.data, data, EPSIZE);
+    int err = k_msgq_put(&vial_requests, &request, K_NO_WAIT);
+    if (!err) {
+        k_work_submit(&rx_work);
+    }
+    return err;
 }
 
 /* ---------------------------------------------------------------- USB HID */
@@ -519,8 +572,7 @@ static const uint8_t raw_hid_desc[] = {
 static int set_report_cb(const struct device *dev, struct usb_setup_packet *setup, int32_t *len,
                          uint8_t **data) {
     if (*len >= EPSIZE) {
-        memcpy(rx, *data, EPSIZE);
-        k_work_submit(&rx_work);
+        return ft_vial_submit(NULL, 0, *data);
     }
     return 0;
 }

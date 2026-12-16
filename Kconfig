@@ -5,6 +5,12 @@ config FT_VIAL
       Lets the Vial app (vial.rocks / get.vial.today) read and edit the ZMK keymap
       over a second USB HID interface, like a QMK + Vial keyboard.
 
+config FT_VIAL_BLE
+    bool "Vial configuration over Bluetooth LE"
+    depends on FT_VIAL && ZMK_BLE && (!ZMK_SPLIT || ZMK_SPLIT_ROLE_CENTRAL)
+    help
+      Add an encrypted GATT configuration service alongside USB Raw HID.
+
 config FT_VIAL_KEYBOARD
     string "Keyboard data folder in the ft_vial module (keyboards/<name>)"
     depends on FT_VIAL
