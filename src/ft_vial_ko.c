@@ -108,6 +108,14 @@ SETTINGS_STATIC_HANDLER_DEFINE(ftv_ko, "ftv_ko", NULL, ko_settings_set, NULL, NU
 
 /* ---------------------------------------------------------------- helpers */
 
+static inline int ko_send_hid_report(uint16_t usage_page) {
+#ifdef ZMK_ENDPOINT_NONE_COUNT
+    return zmk_endpoint_send_report(usage_page);
+#else
+    return zmk_endpoints_send_report(usage_page);
+#endif
+}
+
 static bool is_hid_key_qmk(uint16_t kc) {
     uint8_t base = kc & 0xFF;
     bool basic = (base >= 0x04 && base <= 0xA4) || (base >= 0xE0 && base <= 0xE7);
@@ -200,7 +208,7 @@ static void ko_defer_work_cb(struct k_work *w) {
         if (!ko_invoke_kc(defer_replacement_kc, true, k_uptime_get()) ||
             !is_hid_key_qmk(defer_replacement_kc)) {
             /* Ensure any suppressed modifiers are flushed even for non-keyboard replacements */
-            zmk_endpoint_send_report(HID_USAGE_KEY);
+            ko_send_hid_report(HID_USAGE_KEY);
         }
     } else if (kind == KO_DEFER_REREGISTER && active_idx < 0) {
         suppressed_find(&defer_reregister_ev, true);
@@ -249,7 +257,7 @@ static void ko_deactivate(bool allow_reregister, bool mod_release_bubbles, int64
 
     int mods_changed = zmk_hid_masked_modifiers_clear();
     if (mods_changed > 0 && !mod_release_bubbles) {
-        zmk_endpoint_send_report(HID_USAGE_KEY);
+        ko_send_hid_report(HID_USAGE_KEY);
     }
 
     if (allow_reregister && !(active_ko.options & KO_OPT_NO_REREGISTER_TRIGGER) &&
@@ -352,11 +360,11 @@ static bool try_activate(const struct zmk_keycode_state_changed *ev, uint16_t qm
             } else {
                 bool invoked = ko_invoke_kc(ko->replacement, true, ev->timestamp);
                 if (masked_changed > 0 && (!invoked || !is_hid_key_qmk(ko->replacement))) {
-                    zmk_endpoint_send_report(HID_USAGE_KEY);
+                    ko_send_hid_report(HID_USAGE_KEY);
                 }
             }
         } else if (trigger_down && masked_changed > 0) {
-            zmk_endpoint_send_report(HID_USAGE_KEY);
+            ko_send_hid_report(HID_USAGE_KEY);
         }
 
         *activated = true;
