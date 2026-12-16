@@ -45,8 +45,13 @@ CUSTOM_TB = [
     {"name": "TB_AM_TOG", "title": "Trackball: toggle Auto-Mouse layer", "shortName": "TB\nAM TOG"},
 ]
 
-# Appended to layouts.labels (lowest 12 bits of Vial layout_options, index 0 = default)
+# Appended to layouts.labels (lowest 24 bits of Vial layout_options, index 0 = default).
+# The 3 layer fields sit above the original 12 bits so older 12-bit configs stay compatible.
+_LAYER_CHOICES = ["Default", "Off"] + [f"Layer {i}" for i in range(1, 15)]
 TRACKBALL_LABELS = [
+    ["Trackball Auto-Mouse Layer", *_LAYER_CHOICES],
+    ["Trackball Scroll Layer", *_LAYER_CHOICES],
+    ["Trackball Snipe Layer", *_LAYER_CHOICES],
     ["Trackball CPI", "100% (Default)", "50%", "75%", "125%", "150%", "200%", "250%", "300%"],
     ["Trackball Snipe", "25% (Default)", "12.5%", "37.5%", "50%"],
     ["Trackball Scroll Speed", "Normal (1/16)", "Slow (1/32)", "Fast (1/8)", "Very Fast (1/4)"],

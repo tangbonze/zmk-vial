@@ -53,6 +53,9 @@ struct tb_persist {
     uint8_t inv_x;
     uint8_t inv_y;
     uint8_t swap_xy;
+    uint8_t am_layer;
+    uint8_t scroll_layer;
+    uint8_t snipe_layer;
 } __packed;
 
 static struct tb_persist tb_cfg;
@@ -66,6 +69,7 @@ static struct k_work_delayable tb_store_work;
 
 /* Auto-mouse state */
 static bool am_active;
+static int am_active_layer = -1;
 static int64_t last_key_ts;
 static struct k_work am_on_work;
 static struct k_work am_off_work;
@@ -79,7 +83,10 @@ static void tb_store_work_cb(struct k_work *w) {
 }
 
 static uint32_t tb_pack_lo(uint32_t base_lo) {
-    uint32_t tb_bits = ((uint32_t)(tb_cfg.cpi_idx & 0x7) << 9) |
+    uint32_t tb_bits = (((uint32_t)(tb_cfg.am_layer & 0xF)) << 20) |
+                       (((uint32_t)(tb_cfg.scroll_layer & 0xF)) << 16) |
+                       (((uint32_t)(tb_cfg.snipe_layer & 0xF)) << 12) |
+                       ((uint32_t)(tb_cfg.cpi_idx & 0x7) << 9) |
                        ((uint32_t)(tb_cfg.snipe_idx & 0x3) << 7) |
                        ((uint32_t)(tb_cfg.scroll_idx & 0x3) << 5) |
                        ((uint32_t)(tb_cfg.automouse_idx & 0x3) << 3) |
@@ -96,10 +103,49 @@ static void tb_save(void) {
     k_work_reschedule(&tb_store_work, K_MSEC(1000));
 }
 
+static int resolve_tb_layer(uint8_t choice, int kconfig_default) {
+    int l;
+    if (choice == 1) {
+        return -1;
+    } else if (choice >= 2) {
+        l = (int)choice - 1;
+    } else {
+        l = kconfig_default;
+    }
+    if (l <= 0 || l >= ZMK_KEYMAP_LAYERS_LEN) {
+        return -1;
+    }
+    return l;
+}
+
+static int am_layer_index(void) {
+    return resolve_tb_layer(tb_cfg.am_layer, CONFIG_FT_VIAL_TB_AUTOMOUSE_LAYER);
+}
+
+static int scroll_layer_index(void) {
+    return resolve_tb_layer(tb_cfg.scroll_layer, CONFIG_FT_VIAL_TB_SCROLL_LAYER);
+}
+
+static int snipe_layer_index(void) {
+    return resolve_tb_layer(tb_cfg.snipe_layer, CONFIG_FT_VIAL_TB_SNIPE_LAYER);
+}
+
+static bool layer_idx_active(int l) {
+    if (l <= 0 || l >= ZMK_KEYMAP_LAYERS_LEN) {
+        return false;
+    }
+    zmk_keymap_layer_id_t id = zmk_keymap_layer_index_to_id(l);
+    return id != ZMK_KEYMAP_LAYER_ID_INVAL && zmk_keymap_layer_active(id);
+}
+
 void ftv_trackball_apply_layout_options(uint32_t lo) {
     if (!ftv_tb_layout_present()) {
         return;
     }
+    int old_am = am_layer_index();
+    tb_cfg.am_layer = (lo >> 20) & 0xF;
+    tb_cfg.scroll_layer = (lo >> 16) & 0xF;
+    tb_cfg.snipe_layer = (lo >> 12) & 0xF;
     tb_cfg.cpi_idx = (lo >> 9) & 0x7;
     tb_cfg.snipe_idx = (lo >> 7) & 0x3;
     tb_cfg.scroll_idx = (lo >> 5) & 0x3;
@@ -107,6 +153,10 @@ void ftv_trackball_apply_layout_options(uint32_t lo) {
     tb_cfg.inv_x = (lo >> 2) & 0x1;
     tb_cfg.inv_y = (lo >> 1) & 0x1;
     tb_cfg.swap_xy = (lo >> 0) & 0x1;
+    if (am_active && am_layer_index() != old_am) {
+        k_work_cancel_delayable(&am_timer);
+        k_work_submit(&am_off_work);
+    }
 }
 
 void ftv_trackball_reset(void) {
@@ -114,6 +164,10 @@ void ftv_trackball_reset(void) {
     scroll_hold = scroll_tog = snipe_hold = snipe_tog = false;
     memset(rem, 0, sizeof(rem));
     k_work_cancel_delayable(&tb_store_work);
+    if (am_active) {
+        k_work_cancel_delayable(&am_timer);
+        k_work_submit(&am_off_work);
+    }
     settings_delete("ftv_tb/cfg");
 }
 
@@ -131,6 +185,9 @@ static int tb_settings_set(const char *name, size_t len, settings_read_cb read_c
         tmp.inv_x &= 0x1;
         tmp.inv_y &= 0x1;
         tmp.swap_xy &= 0x1;
+        tmp.am_layer &= 0xF;
+        tmp.scroll_layer &= 0xF;
+        tmp.snipe_layer &= 0xF;
         tb_cfg = tmp;
         return 0;
     }
@@ -139,14 +196,6 @@ static int tb_settings_set(const char *name, size_t len, settings_read_cb read_c
 SETTINGS_STATIC_HANDLER_DEFINE(ftv_tb, "ftv_tb", NULL, tb_settings_set, NULL, NULL);
 
 /* ---------------------------------------------------------------- auto-mouse layer */
-
-static int am_layer_index(void) {
-    int l = CONFIG_FT_VIAL_TB_AUTOMOUSE_LAYER;
-    if (l <= 0 || l >= ZMK_KEYMAP_LAYERS_LEN) {
-        return -1;
-    }
-    return l;
-}
 
 static void am_on_cb(struct k_work *w) {
     (void)w;
@@ -161,16 +210,21 @@ static void am_on_cb(struct k_work *w) {
     if (id != ZMK_KEYMAP_LAYER_ID_INVAL && zmk_keymap_layer_activate(id) == 0) {
 #endif
         am_active = true;
+        am_active_layer = l;
     }
 }
 
 static void am_off_cb(struct k_work *w) {
     (void)w;
-    int l = am_layer_index();
-    if (l < 0 || !am_active) {
+    int l = (am_active_layer >= 0) ? am_active_layer : am_layer_index();
+    if (!am_active) {
         return;
     }
     am_active = false;
+    am_active_layer = -1;
+    if (l < 0) {
+        return;
+    }
     zmk_keymap_layer_id_t id = zmk_keymap_layer_index_to_id(l);
     if (id != ZMK_KEYMAP_LAYER_ID_INVAL && zmk_keymap_layer_active(id)) {
 #ifdef ZMK_KEYMAP_LAYERS_FOREACH
@@ -188,11 +242,11 @@ static void am_timer_cb(struct k_work *w) {
 
 static int am_layer_listener(const zmk_event_t *eh) {
     (void)eh;
-    int l = am_layer_index();
-    if (l >= 0 && am_active) {
-        zmk_keymap_layer_id_t id = zmk_keymap_layer_index_to_id(l);
+    if (am_active && am_active_layer >= 0) {
+        zmk_keymap_layer_id_t id = zmk_keymap_layer_index_to_id(am_active_layer);
         if (id != ZMK_KEYMAP_LAYER_ID_INVAL && !zmk_keymap_layer_active(id)) {
             am_active = false;
+            am_active_layer = -1;
             k_work_cancel_delayable(&am_timer);
         }
     }
@@ -271,7 +325,8 @@ static int ftv_tb_handle_event(const struct device *dev, struct input_event *eve
         event->value = -event->value;
     }
 
-    bool scroll = scroll_hold || scroll_tog;
+    bool scroll = scroll_hold || scroll_tog || layer_idx_active(scroll_layer_index());
+    bool snipe = snipe_hold || snipe_tog || layer_idx_active(snipe_layer_index());
     if (scroll) {
         if (event->code == INPUT_REL_X) {
             event->code = INPUT_REL_HWHEEL;
@@ -288,7 +343,7 @@ static int ftv_tb_handle_event(const struct device *dev, struct input_event *eve
         if (scroll) {
             mul = 1;
             div = MAX(1, scroll_divs[tb_cfg.scroll_idx & 0x3]);
-        } else if (snipe_hold || snipe_tog) {
+        } else if (snipe) {
             mul = snipe_permille[tb_cfg.snipe_idx & 0x3];
             div = 1000;
         } else {

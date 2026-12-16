@@ -70,7 +70,7 @@ python3 scripts/generate_ft_vial_keyboard.py my_board path/to/vial.json path/to/
 - `LAYOUT`: the layout name in keyboard.json, or `-` for the first one.
 - lighting: `rgblight` (RGB underglow), `backlight` (single-colour backlight) or `none`.
 - `--no-encoders`: turn encoder items in `vial.json` into decals (use for encoder-less builds).
-- `--trackball`: append 7 trackball presets (12 bits of `layout_options`) to Vial's **Layout** tab and add `TB_*` actions to Keymap → **User**.
+- `--trackball`: append 10 trackball presets (24 bits of `layout_options`, including Auto-Mouse / Scroll / Snipe layer selection) to Vial's **Layout** tab and add `TB_*` actions to Keymap → **User**.
 - If a `config.h` with `VIAL_KEYBOARD_UID` / `VIAL_UNLOCK_COMBO_*` sits next to vial.json, the same UID and unlock
   keys are used, so `.vil` files move between your QMK and ZMK versions.
 
@@ -119,6 +119,9 @@ python3 scripts/generate_ft_vial_keyboard.py my_tb path/to/vial.json path/to/key
 
 This adds:
 - **Layout tab presets** (stored in Zephyr settings under `ft_vial/lo` and `ftv_tb/cfg`):
+  - **Trackball Auto-Mouse Layer**: `Default` (uses Kconfig), `Off`, `Layer 1`–`Layer 14`
+  - **Trackball Scroll Layer**: `Default` (uses Kconfig), `Off`, `Layer 1`–`Layer 14`
+  - **Trackball Snipe Layer**: `Default` (uses Kconfig), `Off`, `Layer 1`–`Layer 14`
   - **Trackball CPI**: `100% (Default)`, `50%`, `75%`, `125%`, `150%`, `200%`, `250%`, `300%`
   - **Trackball Snipe**: `25% (Default)`, `12.5%`, `37.5%`, `50%`
   - **Trackball Scroll Speed**: `Normal (1/16)`, `Slow (1/32)`, `Fast (1/8)`, `Very Fast (1/4)`
@@ -143,8 +146,10 @@ CONFIG_HID_INTERRUPT_EP_MPS=32
 CONFIG_USB_DEVICE_SN="vial:f64c2b3c"
 CONFIG_ZMK_BEHAVIORS_QUEUE_SIZE=512
 
-# Optional: Auto-Mouse temporary layer index (<= 0 disables Auto-Mouse)
+# Optional: layer indices for Auto-Mouse / Scroll / Snipe (<= 0 disables; also selectable at runtime in Vial's Layout tab)
 CONFIG_FT_VIAL_TB_AUTOMOUSE_LAYER=1
+CONFIG_FT_VIAL_TB_SCROLL_LAYER=-1
+CONFIG_FT_VIAL_TB_SNIPE_LAYER=-1
 CONFIG_FT_VIAL_TB_AUTOMOUSE_TIMEOUT_MS=600
 CONFIG_FT_VIAL_TB_AUTOMOUSE_IDLE_MS=250
 ```
@@ -212,7 +217,9 @@ west build -s zmk/app -b nice_nano//zmk -- \
 | `CONFIG_FT_VIAL_TB_DEFAULT_CPI_PCT` | 100 |
 | `CONFIG_FT_VIAL_TB_SNIPE_PCT` | 25 |
 | `CONFIG_FT_VIAL_TB_SCROLL_DIV` | 16 |
-| `CONFIG_FT_VIAL_TB_AUTOMOUSE_LAYER` | -1 (disabled; set to layer index >= 1 to enable Auto-Mouse) |
+| `CONFIG_FT_VIAL_TB_AUTOMOUSE_LAYER` | -1 (disabled; set to layer index >= 1 to enable Auto-Mouse, or pick in Vial Layout tab) |
+| `CONFIG_FT_VIAL_TB_SCROLL_LAYER` | -1 (disabled; set to layer index >= 1 to auto-enable Scroll mode on that layer, or pick in Vial Layout tab) |
+| `CONFIG_FT_VIAL_TB_SNIPE_LAYER` | -1 (disabled; set to layer index >= 1 to auto-enable Snipe mode on that layer, or pick in Vial Layout tab) |
 | `CONFIG_FT_VIAL_TB_AUTOMOUSE_TIMEOUT_MS` | 600 |
 | `CONFIG_FT_VIAL_TB_AUTOMOUSE_IDLE_MS` | 250 |
 

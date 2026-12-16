@@ -9,16 +9,19 @@
 
 #define FTV_B_TRACKBALL "ftv_tb"
 
-/* Layout options bit layout (occupies the lowest 12 bits when --trackball is enabled):
- *   [11:9] CPI preset (3 bits)
- *   [8:7]  Snipe preset (2 bits)
- *   [6:5]  Scroll speed preset (2 bits)
- *   [4:3]  Auto-mouse timeout preset (2 bits)
- *   [2]    Invert X (1 bit)
- *   [1]    Invert Y (1 bit)
- *   [0]    Swap X/Y (1 bit)
+/* Layout options bit layout (occupies the lowest 24 bits when --trackball is enabled):
+ *   [23:20] Auto-mouse layer (4 bits: 0=Default, 1=Off, 2..15=Layer 1..14)
+ *   [19:16] Scroll layer (4 bits: 0=Default, 1=Off, 2..15=Layer 1..14)
+ *   [15:12] Snipe layer (4 bits: 0=Default, 1=Off, 2..15=Layer 1..14)
+ *   [11:9]  CPI preset (3 bits)
+ *   [8:7]   Snipe preset (2 bits)
+ *   [6:5]   Scroll speed preset (2 bits)
+ *   [4:3]   Auto-mouse timeout preset (2 bits)
+ *   [2]     Invert X (1 bit)
+ *   [1]     Invert Y (1 bit)
+ *   [0]     Swap X/Y (1 bit)
  */
-#define FTV_TB_LO_BITS 12
+#define FTV_TB_LO_BITS 24
 #define FTV_TB_LO_MASK ((1U << FTV_TB_LO_BITS) - 1U)
 
 bool ftv_tb_layout_present(void);
