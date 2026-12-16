@@ -369,6 +369,8 @@ static bool try_activate(const struct zmk_keycode_state_changed *ev, uint16_t qm
 
 /* ---------------------------------------------------------------- public API */
 
+bool ftv_ko_is_dispatching(void) { return ko_dispatching; }
+
 uint8_t ftv_ko_count(void) { return KO_COUNT; }
 
 int ftv_ko_get(uint8_t idx, uint8_t *out10) {
@@ -509,6 +511,8 @@ static int ftv_ko_init(void) {
 SYS_INIT(ftv_ko_init, APPLICATION, 90);
 
 #else /* KO_COUNT == 0 */
+
+bool ftv_ko_is_dispatching(void) { return false; }
 
 uint8_t ftv_ko_count(void) { return 0; }
 int ftv_ko_get(uint8_t idx, uint8_t *out10) {

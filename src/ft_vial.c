@@ -30,6 +30,7 @@
 #include "ft_vial_keycodes.h"
 #include "ft_vial_dynamic.h"
 #include "ft_vial_ko.h"
+#include "ft_vial_qs.h"
 #include "ft_vial_trackball.h"
 #include "ft_vial_keyboard.h" /* generated: definition, UID, matrix map, unlock keys */
 
@@ -74,6 +75,9 @@ enum {
     vial_unlock_poll = 0x07,
     vial_lock = 0x08,
     vial_qmk_settings_query = 0x09,
+    vial_qmk_settings_get = 0x0A,
+    vial_qmk_settings_set = 0x0B,
+    vial_qmk_settings_reset = 0x0C,
     vial_dynamic_entry_op = 0x0D,
 };
 #define UNLOCK_COUNTER_MAX 50
@@ -95,16 +99,32 @@ static uint8_t pressed[(FTV_KEY_COUNT + 7) / 8];
 
 static bool is_pressed(int pos) { return pos >= 0 && pos < FTV_KEY_COUNT && (pressed[pos / 8] & BIT(pos % 8)); }
 
+extern const struct zmk_listener zmk_listener_ft_vial;
+
 static int ft_vial_listener(const zmk_event_t *eh) {
     const struct zmk_position_state_changed *ev = as_zmk_position_state_changed(eh);
     if (ev) {
         if (ev->position < FTV_KEY_COUNT) {
             WRITE_BIT(pressed[ev->position / 8], ev->position % 8, ev->state);
         }
-        return ftv_dynamic_position_event(eh); /* combos, tap dance interruption */
+        int r = ftv_dynamic_position_event(eh); /* combos, tap dance interruption */
+        if (r != ZMK_EV_EVENT_BUBBLE) {
+            return r;
+        }
+        return ftv_qs_position_event(eh); /* grave_escape, one-shot keys */
     }
     if (as_zmk_keycode_state_changed(eh) != NULL) {
-        return ftv_ko_keycode_event(eh);
+        if (!ftv_ko_is_dispatching()) {
+            int r = ftv_qs_magic_keycode_event(eh);
+            if (r != ZMK_EV_EVENT_BUBBLE) {
+                return r;
+            }
+        }
+        int r = ftv_ko_keycode_event(eh);
+        if (r != ZMK_EV_EVENT_BUBBLE) {
+            return r;
+        }
+        return ftv_qs_osk_keycode_event(eh, &zmk_listener_ft_vial);
     }
 #if ZMK_KEYMAP_HAS_SENSORS
     if (as_zmk_sensor_event(eh) != NULL) {
@@ -273,7 +293,21 @@ static void handle_vial(uint8_t *msg) {
         vial_unlocked = IS_ENABLED(CONFIG_FT_VIAL_INSECURE);
         break;
     case vial_qmk_settings_query:
-        memset(msg, 0xFF, EPSIZE); /* no QMK settings */
+        ftv_qs_query(sys_get_le16(&msg[2]), msg);
+        break;
+    case vial_qmk_settings_get: {
+        uint16_t qsid = sys_get_le16(&msg[2]);
+        memset(msg, 0, EPSIZE);
+        msg[0] = ftv_qs_get(qsid, &msg[1], EPSIZE - 1) == 0 ? 0 : 0xFF;
+        break;
+    }
+    case vial_qmk_settings_set: {
+        uint16_t qsid = sys_get_le16(&msg[2]);
+        msg[0] = ftv_qs_set(qsid, &msg[4], EPSIZE - 4) == 0 ? 0 : 0xFF;
+        break;
+    }
+    case vial_qmk_settings_reset:
+        ftv_qs_reset();
         break;
     case vial_dynamic_entry_op: {
         uint8_t op = msg[2], idx = msg[3];
@@ -391,6 +425,7 @@ static void handle(uint8_t *data) {
         ftv_encoder_reset();
         ftv_layout_options_reset();
         ftv_ko_reset();
+        ftv_qs_reset();
         ftv_trackball_reset();
         break;
     case id_dynamic_keymap_macro_get_count:

@@ -37,6 +37,7 @@
 
 #include "ft_vial_dynamic.h"
 #include "ft_vial_keycodes.h"
+#include "ft_vial_qs.h"
 #include "ft_vial_trackball.h"
 
 LOG_MODULE_DECLARE(ft_vial, CONFIG_ZMK_LOG_LEVEL);
@@ -199,7 +200,6 @@ static const uint16_t ascii_kc[95] = {
 };
 #undef ASC_SHIFT
 
-#define TAP_MS 10
 #define WAIT_MS 10
 
 static int queue_kc(const struct zmk_behavior_binding_event *ev, uint16_t kc, bool press, uint32_t wait) {
@@ -223,6 +223,7 @@ static void play_macro(uint8_t id, uint32_t position) {
             id--;
         }
     }
+    uint16_t tap_ms = ftv_qs_tap_code_delay();
     struct zmk_behavior_binding_event ev = make_event(position);
     while (off < MACRO_SIZE && macros[off] != 0) {
         uint8_t c = macros[off++];
@@ -231,7 +232,7 @@ static void play_macro(uint8_t id, uint32_t position) {
             if (action == 1 || action == 2 || action == 3) { /* tap / down / up, 1-byte keycode */
                 uint8_t kc = macros[off++];
                 if (action != 3) {
-                    queue_kc(&ev, kc, true, action == 1 ? TAP_MS : WAIT_MS);
+                    queue_kc(&ev, kc, true, action == 1 ? tap_ms : WAIT_MS);
                 }
                 if (action != 2) {
                     queue_kc(&ev, kc, false, WAIT_MS);
@@ -252,7 +253,7 @@ static void play_macro(uint8_t id, uint32_t position) {
                     kc = (kc & 0xFF) << 8; /* vial-qmk decode_keycode */
                 }
                 if (action != 7) {
-                    queue_kc(&ev, kc, true, action == 5 ? TAP_MS : WAIT_MS);
+                    queue_kc(&ev, kc, true, action == 5 ? tap_ms : WAIT_MS);
                 }
                 if (action != 6) {
                     queue_kc(&ev, kc, false, WAIT_MS);
@@ -275,7 +276,7 @@ static void play_macro(uint8_t id, uint32_t position) {
                 if (shift) {
                     queue_kc(&ev, 0xE1, true, 0);
                 }
-                queue_kc(&ev, kc, true, TAP_MS);
+                queue_kc(&ev, kc, true, tap_ms);
                 queue_kc(&ev, kc, false, shift ? 0 : WAIT_MS);
                 if (shift) {
                     queue_kc(&ev, 0xE1, false, WAIT_MS);
@@ -577,7 +578,7 @@ static int combo_down(const struct zmk_position_state_changed *ev) {
     }
     held_kc[held_count] = kc;
     held[held_count++] = copy_raised_zmk_position_state_changed(ev);
-    k_work_reschedule(&combo_timer, K_MSEC(CONFIG_FT_VIAL_COMBO_TERM_MS));
+    k_work_reschedule(&combo_timer, K_MSEC(ftv_qs_combo_term()));
     return ZMK_EV_EVENT_CAPTURED;
 }
 

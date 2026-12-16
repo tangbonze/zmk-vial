@@ -18,7 +18,7 @@ way as a QMK + Vial keyboard. No firmware rebuild for keymap changes.
 | Encoders | yes | CW / CCW per layer via Vial (`vial_get_encoder` / `vial_set_encoder`) |
 | Trackball | yes | `zmk,input-processor-ft-vial` + `&ftv_tb` + Layout presets + `&mkp`/`&mmv`/`&msc` (with `--trackball`) |
 | Key overrides | yes | 8 entries, layer mask, trigger/negative/suppressed mods, activation options |
-| QMK settings | no | |
+| QMK settings | partial | Combo Term, Grave Escape, One Shot Keys (`&sk` timeout & tap-toggle), Tap Code Delay, Magic swaps/no-GUI (NKRO is compile-time in ZMK) |
 
 Everything is stored in the keyboard (Zephyr settings) and works over Bluetooth afterwards. Editing in Vial needs a
 USB data cable to the central (left) half. ZMK Studio keeps working alongside.
