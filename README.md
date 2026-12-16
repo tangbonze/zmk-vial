@@ -220,6 +220,7 @@ west build -s zmk/app -b nice_nano//zmk -- \
 
 ## Notes
 
+- **QMK Settings (`Magic → Enable N-key rollover`)**: Vial groups all 10 Magic toggles under a single QSID (`21`), so `Enable N-key rollover` appears in the **Magic** tab alongside the 9 key-swap / disable-GUI options. Toggling it in Vial has no effect on ZMK because HID rollover mode (`CONFIG_ZMK_HID_REPORT_TYPE_NKRO` vs `HKRO`) is fixed at compile time. Similarly, `Combo Term` applies to Vial dynamic combos, `Grave Escape` applies to `&gresc`, `One Shot Keys` applies to `&sk`, and `Tap Code Delay` applies to Vial macros; ZMK hold-tap parameters (`&mt`/`&lt`), Auto Shift, and Mouse Keys remain hidden in Vial unless configured in your `.keymap` / `.conf`.
 - On the nRF52840, P0.09 and P0.10 (Pro Micro D10 / D16) are NFC pins. If your board uses them (backlight PWM,
   wired split UART...), add `&uicr { nfct-pins-as-gpios; };` to the shield.
 - Wired split over TRRS works with ZMK's wired split transport, which needs **two** data wires (full-duplex UART).
