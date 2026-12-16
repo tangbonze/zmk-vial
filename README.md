@@ -17,7 +17,8 @@ way as a QMK + Vial keyboard. No firmware rebuild for keymap changes.
 | Bluetooth keys | yes | in Keymap → **User**: BT 1-5, BT CLR, BT CLR ALL, BT next / prev, USB, BLE, USB/BLE |
 | Encoders | yes | CW / CCW per layer via Vial (`vial_get_encoder` / `vial_set_encoder`) |
 | Trackball | yes | `zmk,input-processor-ft-vial` + `&ftv_tb` + Layout presets + `&mkp`/`&mmv`/`&msc` (with `--trackball`) |
-| Key overrides, QMK settings | no | |
+| Key overrides | yes | 8 entries, layer mask, trigger/negative/suppressed mods, activation options |
+| QMK settings | no | |
 
 Everything is stored in the keyboard (Zephyr settings) and works over Bluetooth afterwards. Editing in Vial needs a
 USB data cable to the central (left) half. ZMK Studio keeps working alongside.
@@ -204,6 +205,7 @@ west build -s zmk/app -b nice_nano//zmk -- \
 | `CONFIG_FT_VIAL_MACRO_COUNT` / `CONFIG_FT_VIAL_MACRO_BUFFER` | 16 / 1024 |
 | `CONFIG_FT_VIAL_TAP_DANCE_COUNT` | 8 |
 | `CONFIG_FT_VIAL_COMBO_COUNT` / `CONFIG_FT_VIAL_COMBO_TERM_MS` | 8 / 50 |
+| `CONFIG_FT_VIAL_KEY_OVERRIDE_COUNT` | 8 |
 | `CONFIG_FT_VIAL_TAPPING_TERM_MS` | 200 |
 | `CONFIG_FT_VIAL_ENCODER_TAP_MS` | 5 |
 | `CONFIG_FT_VIAL_SAVE_DELAY_MS` | 1000 |

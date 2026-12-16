@@ -23,11 +23,13 @@
 #include <zmk/sensors.h>
 #include <zmk/event_manager.h>
 #include <zmk/events/position_state_changed.h>
+#include <zmk/events/keycode_state_changed.h>
 #include <zmk/events/sensor_event.h>
 #include <dt-bindings/zmk/reset.h>
 
 #include "ft_vial_keycodes.h"
 #include "ft_vial_dynamic.h"
+#include "ft_vial_ko.h"
 #include "ft_vial_trackball.h"
 #include "ft_vial_keyboard.h" /* generated: definition, UID, matrix map, unlock keys */
 
@@ -101,6 +103,9 @@ static int ft_vial_listener(const zmk_event_t *eh) {
         }
         return ftv_dynamic_position_event(eh); /* combos, tap dance interruption */
     }
+    if (as_zmk_keycode_state_changed(eh) != NULL) {
+        return ftv_ko_keycode_event(eh);
+    }
 #if ZMK_KEYMAP_HAS_SENSORS
     if (as_zmk_sensor_event(eh) != NULL) {
         return ftv_dynamic_sensor_event(eh);
@@ -110,6 +115,7 @@ static int ft_vial_listener(const zmk_event_t *eh) {
 }
 ZMK_LISTENER(ft_vial, ft_vial_listener);
 ZMK_SUBSCRIPTION(ft_vial, zmk_position_state_changed);
+ZMK_SUBSCRIPTION(ft_vial, zmk_keycode_state_changed);
 #if ZMK_KEYMAP_HAS_SENSORS
 ZMK_SUBSCRIPTION(ft_vial, zmk_sensor_event);
 #endif
@@ -277,6 +283,7 @@ static void handle_vial(uint8_t *msg) {
             memset(msg, 0, EPSIZE);
             msg[0] = ftv_tap_dance_count();
             msg[1] = ftv_combo_count();
+            msg[2] = ftv_ko_count();
             break;
         case 0x01: /* tap dance get */
             memset(entry, 0, sizeof(entry));
@@ -293,6 +300,14 @@ static void handle_vial(uint8_t *msg) {
             break;
         case 0x04: /* combo set */
             msg[0] = ftv_combo_set(idx, &msg[4]) ? 1 : 0;
+            break;
+        case 0x05: /* key override get */
+            memset(entry, 0, sizeof(entry));
+            msg[0] = ftv_ko_get(idx, entry) ? 1 : 0;
+            memcpy(&msg[1], entry, 10);
+            break;
+        case 0x06: /* key override set */
+            msg[0] = ftv_ko_set(idx, &msg[4]) ? 1 : 0;
             break;
         default:
             msg[0] = 1;
@@ -375,6 +390,7 @@ static void handle(uint8_t *data) {
         zmk_keymap_reset_settings();
         ftv_encoder_reset();
         ftv_layout_options_reset();
+        ftv_ko_reset();
         ftv_trackball_reset();
         break;
     case id_dynamic_keymap_macro_get_count:

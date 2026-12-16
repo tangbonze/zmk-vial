@@ -51,3 +51,8 @@ uint16_t ft_vial_binding_to_qmk(const struct zmk_behavior_binding *b);
 
 /* QMK keycode -> binding. Returns false if the keycode has no ZMK equivalent here. */
 bool ft_vial_qmk_to_binding(uint16_t kc, struct zmk_behavior_binding *out);
+
+/* ZMK HID (usage_page, keycode, implicit_modifiers) -> QMK keycode, or 0 if none.
+ * When basic_out is non-NULL, receives the modifier-stripped QMK keycode (e.g. KC_9 for LSFT(KC_9)). */
+uint16_t ft_vial_hid_to_qmk(uint16_t usage_page, uint32_t keycode, uint8_t implicit_modifiers,
+                            uint16_t *basic_out);

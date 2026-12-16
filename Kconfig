@@ -34,6 +34,11 @@ config FT_VIAL_COMBO_COUNT
     default 8
     depends on FT_VIAL
 
+config FT_VIAL_KEY_OVERRIDE_COUNT
+    int "Vial key override entries"
+    default 8
+    depends on FT_VIAL
+
 config FT_VIAL_COMBO_TERM_MS
     int "Combo keys must be pressed within this time"
     default 50

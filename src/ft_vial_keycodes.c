@@ -135,6 +135,24 @@ static int usage_to_basic(uint32_t usage, uint8_t *mods) {
     return -1;
 }
 
+uint16_t ft_vial_hid_to_qmk(uint16_t usage_page, uint32_t keycode, uint8_t implicit_modifiers,
+                            uint16_t *basic_out) {
+    int basic = usage_to_basic(ZMK_HID_USAGE(usage_page, keycode), &(uint8_t){0});
+    if (basic_out) {
+        *basic_out = basic >= 0 ? (uint16_t)basic : 0;
+    }
+    if (basic < 0) {
+        return 0;
+    }
+    if (implicit_modifiers != 0 && usage_page == HID_USAGE_KEY) {
+        int qm = zmk_mods_to_qmk(implicit_modifiers);
+        if (qm >= 0) {
+            return ((uint16_t)qm << 8) | (uint16_t)basic;
+        }
+    }
+    return (uint16_t)basic;
+}
+
 /* QMK basic keycode -> ZMK HID usage (no mods). 0 if none. */
 static uint32_t basic_to_usage(uint8_t kc) {
     if ((kc >= 0x04 && kc <= 0xA4) || (kc >= 0xE0 && kc <= 0xE7)) {
