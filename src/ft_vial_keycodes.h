@@ -6,6 +6,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 #include <zmk/behavior.h>
+#include <zephyr/sys/util.h>
 
 /* QMK keycode ranges used by Vial (quantum/keycodes.h, VIA protocol 9) */
 #define QK_NO 0x0000
@@ -32,6 +33,7 @@ enum ft_vial_custom {
     FTV_OUT_BLE,
     FTV_OUT_TOG,
     FTV_ZMK_OTHER, /* a ZMK binding with no Vial equivalent (read only) */
+#if IS_ENABLED(CONFIG_FT_VIAL_TRACKBALL)
     FTV_TB_SCROLL,
     FTV_TB_SCROLL_TOG,
     FTV_TB_SNIPE,
@@ -43,6 +45,8 @@ enum ft_vial_custom {
     FTV_TB_INV_Y,
     FTV_TB_SWAP_XY,
     FTV_TB_AUTOMOUSE_TOG,
+#endif
+    FTV_EXT_POWER_TOG, /* &ext_power EP_TOG */
     FTV_CUSTOM_COUNT,
 };
 

@@ -45,6 +45,12 @@ CUSTOM_TB = [
     {"name": "TB_AM_TOG", "title": "Trackball: toggle Auto-Mouse layer", "shortName": "TB\nAM TOG"},
 ]
 
+CUSTOM_EXT_POWER = {
+    "name": "EXT_POWER_TOG",
+    "title": "External power: toggle",
+    "shortName": "PWR",
+}
+
 # Appended to layouts.labels (lowest 24 bits of Vial layout_options, index 0 = default).
 # The 3 layer fields sit above the original 12 bits so older 12-bit configs stay compatible.
 _LAYER_CHOICES = ["Default", "Off"] + [f"Layer {i}" for i in range(1, 15)]
@@ -96,7 +102,7 @@ def main(name, vial_json, keyboard_json, layout=None, lighting='none', out_dir=N
                         encoder_indices.add(int(enc_id))
             i += 1
     encoder_count = (max(encoder_indices) + 1) if encoder_indices else 0
-    vial['customKeycodes'] = CUSTOM + (CUSTOM_TB if trackball else [])
+    vial['customKeycodes'] = CUSTOM + (CUSTOM_TB if trackball else []) + [CUSTOM_EXT_POWER]
     if trackball:
         labels = vial['layouts'].setdefault('labels', [])
         labels.extend(TRACKBALL_LABELS)

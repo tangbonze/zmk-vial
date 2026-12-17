@@ -6,6 +6,7 @@
 #include <zmk/behavior.h>
 #include <zmk/keymap.h>
 #include <dt-bindings/zmk/bt.h>
+#include <dt-bindings/zmk/ext_power.h>
 #include <dt-bindings/zmk/outputs.h>
 #include <dt-bindings/zmk/rgb.h>
 #include <dt-bindings/zmk/backlight.h>
@@ -40,6 +41,7 @@
 #define B_MKP "mouse_key_press"
 #define B_MMV "mouse_move"
 #define B_MSC "mouse_scroll"
+#define B_EXT_POWER "extpower"
 
 /* QMK quantum keycodes handled here (QK_BOOTLOADER is in ft_vial_keycodes.h) */
 #define QK_REBOOT 0x7C01
@@ -332,8 +334,13 @@ uint16_t ft_vial_binding_to_qmk(const struct zmk_behavior_binding *b) {
     if (is(b, FTV_B_TAP_DANCE) && b->param1 < 0x100) {
         return QK_TAP_DANCE + b->param1;
     }
-    if (is(b, FTV_B_TRACKBALL) && b->param1 < (FTV_CUSTOM_COUNT - FTV_TB_SCROLL)) {
+#if IS_ENABLED(CONFIG_FT_VIAL_TRACKBALL)
+    if (is(b, FTV_B_TRACKBALL) && b->param1 < (FTV_EXT_POWER_TOG - FTV_TB_SCROLL)) {
         return QK_KB + FTV_TB_SCROLL + b->param1;
+    }
+#endif
+    if (is(b, B_EXT_POWER) && b->param1 == EP_TOG) {
+        return QK_KB + FTV_EXT_POWER_TOG;
     }
     return OTHER;
 }
@@ -466,10 +473,14 @@ bool ft_vial_qmk_to_binding(uint16_t kc, struct zmk_behavior_binding *out) {
             return make(out, B_OUT, OUT_BLE, 0);
         case FTV_OUT_TOG:
             return make(out, B_OUT, OUT_TOG, 0);
+        case FTV_EXT_POWER_TOG:
+            return make(out, B_EXT_POWER, EP_TOG, 0);
         }
-        if (n >= FTV_TB_SCROLL) {
+#if IS_ENABLED(CONFIG_FT_VIAL_TRACKBALL)
+        if (n >= FTV_TB_SCROLL && n < FTV_EXT_POWER_TOG) {
             return make(out, FTV_B_TRACKBALL, n - FTV_TB_SCROLL, 0);
         }
+#endif
     }
     return false; /* FTV_ZMK_OTHER and anything unknown: keep the existing binding */
 }
